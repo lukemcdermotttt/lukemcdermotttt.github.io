@@ -8,13 +8,14 @@
   let inView = false;
   let update;
 
-  // In iPhone Safari the status bar can sit outside the page, even with
+  // On iPhone the status bar can sit outside the page, even with
   // viewport-fit=cover. Only scrolled content can show through that strip.
   function positionSky() {
-    const safari = navigator.userAgent.match(/iPhone.*Version\/(\d+).*Safari\//);
+    const ua = navigator.userAgent;
+    const safari = ua.match(/iPhone.*Version\/(\d+).*Safari\//);
+    const chrome = /iPhone.*CriOS\//.test(ua);
     if (
-      !safari ||
-      Number(safari[1]) < 26 ||
+      !(chrome || (safari && Number(safari[1]) >= 26)) ||
       !matchMedia("(display-mode: browser) and (orientation: portrait)").matches ||
       location.hash ||
       window.scrollY !== 0 ||
@@ -30,7 +31,7 @@
     const align = () => {
       if (window.scrollY === 0) window.scrollTo(0, inset);
     };
-    // Allow Safari to restore the reading position first on reload or Back.
+    // Allow the browser to restore the reading position first on reload or Back.
     if (performance.getEntriesByType("navigation")[0]?.type === "navigate") {
       align();
     } else {
