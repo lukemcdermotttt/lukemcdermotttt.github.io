@@ -1,44 +1,128 @@
-<html>
+<!doctype html>
+<html lang="en">
   <head>
-    <meta name="description" content="ai research portfolio" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <style>
-      body {
-        line-height: 1.5;
-        font-size: 16px;
-        padding: 0 10px;
-        margin: 50px auto;
-        max-width: 650px;
-      }
-
-      main {
-        max-width: 42em;
-        margin: 15 auto;
-      }
-    </style>
-    <title>Luke McDermott</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Luke McDermott · Machine Learning at UC San Diego</title>
+    <meta
+      name="description"
+      content="Luke McDermott is a machine learning PhD student at UC San Diego studying attention, in-context learning, and long-context generalization."
+    />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="coast.svg" type="image/svg+xml" />
+    <script src="animation.js" defer fetchpriority="low"></script>
   </head>
-
   <body>
-    <main style="margin-top: 4rem">
-      <h1>Luke McDermott</h1>
-      <p>Hi. I'm a second year ML PhD student in UCSD's ECE Department, co-advised by Rahul Parhi & Robert W. Heath. Previously, I was a research scientist at Modern Intelligence and completed my undergrad at UCSD in Math-CS. </p>
-      <p>I am interested in developing efficient deep learning models, incorporating sparsity and plasticity to create adaptive, lifelong AI. Currently, I am researching parametric forms of attention which learn at test time.</p>
-      <br>
-      <p>Selected Work</p>
-      <p><i><b>LoLA: Low Rank Linear Attention with Sparse Caching</b></i><br> by <b>Luke McDermott</b>, Robert W. Heath, & Rahul Parhi.</p>
-      <p><i><b>Linear Mode Connectivity in Sparse Neural Networks</i></b><br> by <b>Luke McDermott</b> & Daniel Cummings. <br>Accepted in NeurIPS 2023's UniReps Workshop.</p>
-      <p><i><b>UniCat: Crafting a Stronger Fusion Baseline for Multimodal Re-Identification</i></b><br> by J. Crawford, H. Yin, <b>L. McDermott</b>, D. Cummings. <br>Accepted at NeurIPS 2023's UniReps Workshop.</p>
-      <br>
-      <p>Contact</p>
-      <ul>
-        <li>lmcdermo@ucsd.edu</li>
-        <li><a href="https://scholar.google.com/citations?hl=en&user=GCRJnTcAAAAJ&view_op=list_works&authuser=1&gmla=ABOlHixtPo-twwJwnoP2Brcky0iiEZsvKNZjKnGZTf_RsriQlDplPaVF20oDS3GCpMpuqtcptbcogNpq1Np8e5vT">Google Scholar</a></li>
-        <li><a href="https://x.com/lukemcdermotttt">X/Twitter</a></li>
-        <li><a href="http://www.linkedin.com/in/lukecmcdermott">Linkedin</a></li>
-      </ul>
-      <br>
-      <p>Feel free to reach out for questions or collaborations.</p>
+    <div class="coast" aria-hidden="true">
+      <canvas id="surf"></canvas>
+      <canvas id="pelicans"></canvas>
+    </div>
+    <main>
+      <header>
+        <h1>Luke McDermott</h1>
+        <address>
+          <span>lmcdermo@ucsd.edu</span>
+          <a
+            href="https://scholar.google.com/citations?user=GCRJnTcAAAAJ"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Google Scholar
+          </a>
+          <a
+            href="https://www.linkedin.com/in/lukecmcdermott"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            LinkedIn
+          </a>
+        </address>
+      </header>
+      <p class="bio">
+        I am a machine learning PhD student at UC San Diego. In my research, I am studying how
+        attention performs in-context learning, why transformers often cannot generalize to long
+        contexts, and how we can build finite-state alternatives to attention. In the future, I aim
+        to build systems that continually learn from a lifetime of experience.
+      </p>
+
+      <section aria-labelledby="papers">
+        <h2 id="papers">Selected papers</h2>
+
+        <article>
+          <h3>LoLA: Low-Rank Linear Attention with Sparse Caching</h3>
+          <p class="authors">
+            <strong>Luke McDermott</strong>,
+            <span>Robert W. Heath Jr.</span>,
+            <span>Rahul Parhi</span>
+          </p>
+          <div class="publication">
+            <span>TMLR 2026</span>
+            <a
+              href="https://arxiv.org/abs/2505.23666"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LoLA on arXiv"
+            >
+              arXiv
+            </a>
+          </div>
+        </article>
+
+        <article>
+          <h3>
+            Forgetting without Forgetting: Query-Dependent Decays for Effective Long-Context
+            Modeling
+          </h3>
+          <p class="authors">
+            <span>Jatin Prakash</span>,
+            <span>Aviv Bick</span>,
+            <strong>Luke McDermott</strong>,
+            <span>Rajesh Ranganath</span>,
+            <span>Albert Gu</span>,
+            <span>Nimit Sharad Sohoni</span>
+          </p>
+          <div class="publication"><span>ICLR 2027</span></div>
+        </article>
+
+        <article>
+          <h3>Urchin: Parametrizing Attention for Long-Context Recall</h3>
+          <p class="authors">
+            <strong>Luke McDermott</strong>,
+            <span>Jatin Prakash</span>,
+            <span>Rahul Parhi</span>,
+            <span>Albert Gu</span>,
+            <span>Nimit Sharad Sohoni</span>
+          </p>
+          <div class="publication"><span>Preprint · Under Review</span></div>
+        </article>
+
+        <article>
+          <h3>
+            Lifelong In-Context Learning with Transformers Requires Parametric Forms of Attention
+          </h3>
+          <p class="authors">
+            <strong>Luke McDermott</strong>,
+            <span>Robert W. Heath Jr.</span>,
+            <span>Rahul Parhi</span>
+          </p>
+          <div class="publication">
+            <span>NeurIPS 2026 Workshop · Towards Test-Time Continual Learning Agents</span>
+            <a
+              href="https://arxiv.org/abs/2606.25342"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Lifelong In-Context Learning on arXiv"
+            >
+              arXiv
+            </a>
+          </div>
+        </article>
+      </section>
     </main>
   </body>
 </html>
