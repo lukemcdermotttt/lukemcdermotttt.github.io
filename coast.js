@@ -1,6 +1,6 @@
 // Render the beach in an offscreen buffer. The two visible canvases let
 // the pelicans pass over the sky without reprinting the entire horizon.
-function createCoast(canvas, skyLayer, surfaceColor) {
+function createCoast(canvas, skyLayer, surfaceColor, showScene) {
   const buffer = () =>
     typeof OffscreenCanvas === "function"
       ? new OffscreenCanvas(1, 1)
@@ -8,6 +8,7 @@ function createCoast(canvas, skyLayer, surfaceColor) {
   const stage = buffer();
   let width = 0,
     height = 0,
+    extraSky = 0,
     still = false;
   const tau = Math.PI * 2,
     { sin, cos, exp, pow, abs } = Math;
@@ -1119,7 +1120,7 @@ function createCoast(canvas, skyLayer, surfaceColor) {
   }
   // The two wave phases depend only on x+y and x-y. Use angle addition
   // to build the print screen without evaluating trig at every subpixel.
-  function plate(w, h, pitch) {
+  function plate(w, h, pitch, top) {
     const count = w * h,
       raw = new Uint16Array(count),
       hist = new Uint32Array(4096);
@@ -1133,8 +1134,8 @@ function createCoast(canvas, skyLayer, surfaceColor) {
       vs = new Float64Array(n),
       vc = new Float64Array(n);
     for (let k = 0; k < n; k++) {
-      const sum = (k + 1) / pitch,
-        diff = (k - h) / pitch;
+      const sum = (k + 1 - top) / pitch,
+        diff = (k - h + top) / pitch;
       const u = tau * sum * Math.SQRT1_2,
         du = tau * 0.49 * sin(-0.2 * diff);
       const v = tau * diff * Math.SQRT1_2,
@@ -1157,12 +1158,12 @@ function createCoast(canvas, skyLayer, surfaceColor) {
           0.77 - 0.27 * (cx[a] * uc[b] - sx[a] * us[b]) - 0.105 * (cy[b] * vc[a] - sy[b] * vs[a]);
         const r = (grid * 2780) | 0;
         raw[k++] = r;
-        hist[r]++;
+        if (y >= top) hist[r]++;
       }
     }
     const rank = new Uint8Array(hist.length);
     for (let j = 0, s = 0; j < hist.length; j++) {
-      rank[j] = Math.round((255 * (s + 0.5 * hist[j])) / count);
+      rank[j] = Math.round((255 * (s + 0.5 * hist[j])) / (w * (h - top)));
       s += hist[j];
     }
     const out = new Uint8Array(count);
@@ -1172,9 +1173,10 @@ function createCoast(canvas, skyLayer, surfaceColor) {
   // At very fine pitches the pattern can approach the screen's pixel grid.
   // Integrate four subpixel thresholds rather than sampling only the center.
   function makeScreen(v, pitch) {
-    const { w, h } = v;
+    const w = v.w,
+      h = v.h + 2 * extraSky;
     const scale = 2;
-    const full = plate(w * scale, h * scale, pitch * scale);
+    const full = plate(w * scale, h * scale, pitch * scale, 2 * extraSky * scale);
     const lookup = new Uint8Array(511);
     for (let j = 0; j < 511; j++)
       lookup[j] = Math.round(255 * clamp(0.5 + ((j - 255) * (pitch * scale)) / 526));
@@ -1213,7 +1215,7 @@ function createCoast(canvas, skyLayer, surfaceColor) {
     const pitch = 4;
     const W = w >> 1,
       H = h >> 1;
-    const key = w + ":" + h;
+    const key = w + ":" + h + ":" + extraSky;
     const fresh = v.key !== key;
     if (fresh) {
       makeScreen(v, pitch);
@@ -1222,7 +1224,7 @@ function createCoast(canvas, skyLayer, surfaceColor) {
       v.density = new Uint16Array(W * H);
     }
     // Only the swell band changes. Sky and paper are already printed.
-    const y0 = v.printed ? Math.floor(H * 0.2) : 0,
+    const y0 = v.printed ? Math.floor(H * 0.2) : -extraSky,
       y1 = v.printed ? Math.ceil(H * 0.92) : H;
     const start = Math.max(0, y0 - 2),
       end = Math.min(H, y1 + 2);
@@ -1231,18 +1233,23 @@ function createCoast(canvas, skyLayer, surfaceColor) {
     for (let k = start * W, p = 0; p < px.length; k++, p += 4)
       gray[k] = (54 * px[p] + 183 * px[p + 1] + 19 * px[p + 2]) >> 8;
     const jump = 2 * W;
-    for (let y = y0, k = y0 * W; y < y1; y++) {
-      const up = y < 2 ? 0 : jump,
-        down = y >= H - 2 ? 0 : jump;
+    for (let y = y0; y < y1; y++) {
+      // Continue the sky's top row into the phone inset. Let the dot density
+      // fall off toward the status bar without stretching the actual scene.
+      const row = Math.max(0, y);
+      const skyFade = y < 0 ? 1 - 0.8 * fade(-y / extraSky) : 1;
+      const up = row < 2 ? 0 : jump,
+        down = row >= H - 2 ? 0 : jump;
+      let k = row * W;
       for (let x = 0; x < W; x++, k++) {
         const L = gray[k],
           around =
             gray[k - up] + gray[k + down] + gray[x < 2 ? k : k - 2] + gray[x >= W - 2 ? k : k + 2];
         const ink = (312.75 - 2.043 * L + 0.1895 * around) | 0;
-        const shade = ink < 1 ? 0 : ink > 254 ? 255 : ink;
+        const shade = ink < 1 ? 0 : Math.trunc(Math.min(255, ink * skyFade));
         if (v.printed && density[k] === shade) continue;
         density[k] = shade;
-        const pos = (y * w + x) * 2;
+        const pos = ((y + extraSky) * w + x) * 2;
         const a = 255 + shade;
         for (let j = 0; j < 4; j++) {
           const dst = pos + (j & 1) + (j > 1 ? w : 0),
@@ -1259,7 +1266,7 @@ function createCoast(canvas, skyLayer, surfaceColor) {
         }
       }
     }
-    v.ctx.putImageData(v.print, 0, 0, 0, 2 * y0, w, 2 * (y1 - y0));
+    v.ctx.putImageData(v.print, 0, 0, 0, 2 * (y0 + extraSky), w, 2 * (y1 - y0));
     v.printed = true;
   }
   // In the distance the wrist, outer wing and tucked body each subtend
@@ -1352,11 +1359,12 @@ function createCoast(canvas, skyLayer, surfaceColor) {
     const { canvas, stage, paint: c } = v;
     const cw = width,
       ch = height;
-    if (cw * 2 !== v.w || ch * 2 !== v.h) {
+    if (cw * 2 !== v.w || ch * 2 !== v.h || canvas.height !== 2 * (ch + extraSky)) {
       stage.width = cw;
       stage.height = ch;
       canvas.width = v.w = 2 * cw;
-      canvas.height = v.h = 2 * ch;
+      v.h = 2 * ch;
+      canvas.height = v.h + 2 * extraSky;
       v.sky.width = 2 * cw;
       v.sky.height = Math.ceil(0.59 * ch);
       v.pattern = paper(c);
@@ -1386,16 +1394,21 @@ function createCoast(canvas, skyLayer, surfaceColor) {
     sky: skyLayer,
     stage,
     palette,
-    ctx: canvas.getContext("2d", { alpha: false }),
+    ctx: canvas.getContext("2d", { alpha: true }),
     air: skyLayer.getContext("2d"),
     paint: stage.getContext("2d", { alpha: false, willReadFrequently: true }),
     visible: false,
     w: 0,
     h: 0,
   };
+  let ready = false;
   function update() {
     render(view);
     birds(view);
+    if (!ready) {
+      ready = true;
+      showScene(true);
+    }
   }
   function run(now) {
     frame = 0;
@@ -1408,16 +1421,29 @@ function createCoast(canvas, skyLayer, surfaceColor) {
     frame = requestAnimationFrame(run);
   }
 
+  canvas.addEventListener("contextlost", () => {
+    cancelAnimationFrame(frame);
+    frame = previous = 0;
+    ready = view.printed = false;
+    showScene(false);
+  });
+  canvas.addEventListener("contextrestored", () => {
+    if (!view.visible) return;
+    if (still) update();
+    else if (!frame) frame = requestAnimationFrame(run);
+  });
+
   return function resizeOrResume(state) {
-    const changed = state.width !== width || state.height !== height;
+    const changed = state.width !== width || state.height !== height || state.extraSky !== extraSky;
     width = state.width;
     height = state.height;
+    extraSky = state.extraSky;
     view.visible = state.visible && width > 0 && height > 0;
     still = state.still;
     if (!view.visible || still) {
       if (frame) cancelAnimationFrame(frame);
       previous = frame = 0;
-      if (view.visible && (changed || !view.w)) {
+      if (view.visible && (changed || !ready)) {
         if (!view.w) {
           skyClock = 6.5;
           elapsed = 13.9;
@@ -1433,7 +1459,7 @@ function createCoast(canvas, skyLayer, surfaceColor) {
 // Receive only the drawing surfaces and viewport settings from the page.
 if (typeof document === "undefined") {
   self.onmessage = ({ data }) => {
-    const render = createCoast(data.surf, data.sky, data.paper);
+    const render = createCoast(data.surf, data.sky, data.paper, (ready) => self.postMessage({ ready }));
     self.onmessage = (event) => render(event.data);
   };
 }

@@ -17,11 +17,13 @@
   --accent: #326680;
   --secondary: #495665;
   --paper: #fffdf9;
+  --top-inset: env(safe-area-inset-top, 0px);
   --serif: Fraunces, Georgia, serif;
 }
 
 body {
   margin: 0;
+  padding-top: var(--top-inset);
   background: var(--paper);
   color: var(--ink);
   font:
@@ -34,6 +36,12 @@ body {
 .coast {
   height: max(clamp(82px, 23vw, 106px), min(14vw, 210px));
   position: relative;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.coast.ready {
+  opacity: 1;
 }
 
 canvas {
@@ -41,20 +49,23 @@ canvas {
   width: 100%;
 }
 #surf {
-  height: 100%;
+  /* Extend only the sky above the original scene. */
+  position: absolute;
+  bottom: 0;
+  height: calc(100% + var(--top-inset));
 }
 #pelicans {
   height: 29.5%;
   position: absolute;
   inset: 0 0 auto;
-  pointer-events: none;
 }
 
 main {
   position: relative;
-  width: min(85%, 950px);
+  --side-inset: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  width: min(85%, 950px, 100% - 2 * var(--side-inset) - 24px);
   margin: max(-0.5vw, -8px) auto 0;
-  padding-bottom: max(3vw, 32px);
+  padding-bottom: max(3vw, 32px, env(safe-area-inset-bottom, 0px));
 }
 
 header {
@@ -183,7 +194,7 @@ h3 {
 }
 @media (max-width: 600px) {
   main {
-    width: 88%;
+    width: min(88%, 100% - 2 * var(--side-inset) - 24px);
   }
   h1 {
     font-size: clamp(1.6875rem, 8.6vw, 2.5rem);
