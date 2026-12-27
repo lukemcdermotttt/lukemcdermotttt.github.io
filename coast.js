@@ -71,10 +71,6 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
     for (const [pos, color] of stops) g.addColorStop(pos, color);
     return g;
   }
-  function sky(c, w, h, stops) {
-    c.fillStyle = gradient(c, 0, h, stops);
-    c.fillRect(0, 0, w, h);
-  }
   function curve(c, w, y, step, fill, line, width) {
     c.beginPath();
     for (let x = -step; x < w + 2 * step; x += step) c.lineTo(x, y(x));
@@ -290,12 +286,26 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
     const { sun, light, sky: S } = A,
       r = random(412);
     const sx = w * sun;
-    const skyStops = [
+    const top = (-300 * extraSky) / height;
+    c.fillStyle = gradient(c, 0, 69, [
       [0, S[0]],
       [0.57, A.middle],
       [1, S[1]],
-    ];
-    sky(c, w, 69, skyStops);
+    ]);
+    c.fillRect(0, top, w, 69 - top);
+    if (extraSky) {
+      // High banks of marine haze, on the same scale as the lower sky.
+      // Keep this seed separate so changing the inset never moves the coast.
+      const air = random(519);
+      for (let j = 0; j < 12; j++) {
+        const cx = w * air(), cy = top * air(), spread = 70 + 155 * air();
+        for (let k = 0; k < 70; k++) {
+          const dx = (air() * 2 - 1) * spread;
+          const y = cy + 12 * noise(dx / 80, j) - air() * 28 * (1 - abs(dx) / spread);
+          spot(c, cx + dx, y, 6 + 66 * air(), 1 + 7 * air(), light, 0.09, -0.025);
+        }
+      }
+    }
     bloom(c, sx, 64, w * 0.195, A.glow, 0.53);
     for (let j = 0; j < 85; j++) {
       const x = r() * w,
@@ -320,6 +330,14 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
       }
     }
     bloom(c, 0.31 * w, 61, Math.min(0.27 * w, 365), A.sunlight, A.p * 1.96);
+    if (extraSky) {
+      c.fillStyle = gradient(c, top, 0, [
+        [0, surfaceColor],
+        [0.45, surfaceColor + "b0"],
+        [1, surfaceColor + "00"],
+      ]);
+      c.fillRect(0, top, w, -top);
+    }
     headland(c, w, A, r);
     {
       c.fillStyle = gradient(c, 46, 68, [
@@ -370,15 +388,15 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
     const A = v.palette,
       { sea: S, light, core } = A,
       r = random(109);
-    if (!v.back || v.back.width !== v.stage.width || v.back.height !== v.stage.height) {
+    if (!v.back || v.back.width !== width || v.back.height !== height + extraSky) {
       const bg = (v.back = buffer());
-      bg.width = v.stage.width;
-      bg.height = v.stage.height;
+      bg.width = width;
+      bg.height = height + extraSky;
       const b = bg.getContext("2d");
-      b.setTransform(bg.height / 300, 0, 0, bg.height / 300, 0, 0);
+      b.setTransform(height / 300, 0, 0, height / 300, 0, extraSky);
       backdrop(b, w, A);
     }
-    c.drawImage(v.back, 0, 0, w, 300);
+    c.drawImage(v.back, 0, extraSky, width, height, 0, 0, w, 300);
     c.fillStyle = gradient(c, 68, 245, [
       [0, S[0]],
       [0.17, S[1]],
@@ -1205,7 +1223,13 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
     }
     v.print = v.ctx.createImageData(w, h);
     v.buf = new Uint32Array(v.print.data.buffer);
-    v.gray = new Uint8Array(w * h);
+    v.gray = new Uint8Array((w * h) / 4);
+  }
+  function sampleLight(c, gray, start, rows, offset) {
+    const px = c.getImageData(0, start, width, rows).data;
+    let k = offset * width;
+    for (let p = 0; p < px.length; k++, p += 4)
+      gray[k] = (54 * px[p] + 183 * px[p + 1] + 19 * px[p + 2]) >> 8;
   }
   // Light is sampled once per CSS pixel. Print four separate ink values
   // per sample so the 2 px Dot Wave stays crisp on high-density displays.
@@ -1221,7 +1245,8 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
       makeScreen(v, pitch);
       v.key = key;
       v.printed = false;
-      v.density = new Uint16Array(W * H);
+      v.density = new Uint8Array(W * (H + extraSky));
+      if (extraSky) sampleLight(v.back.getContext("2d"), v.gray, 0, extraSky, 0);
     }
     // Only the swell band changes. Sky and paper are already printed.
     const y0 = v.printed ? Math.floor(H * 0.2) : -extraSky,
@@ -1229,25 +1254,19 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
     const start = Math.max(0, y0 - 2),
       end = Math.min(H, y1 + 2);
     const { buf, gray, density, colors, screen: mask, level } = v;
-    const px = v.paint.getImageData(0, start, W, end - start).data;
-    for (let k = start * W, p = 0; p < px.length; k++, p += 4)
-      gray[k] = (54 * px[p] + 183 * px[p + 1] + 19 * px[p + 2]) >> 8;
+    sampleLight(v.paint, gray, start, end - start, start + extraSky);
     const jump = 2 * W;
     for (let y = y0; y < y1; y++) {
-      // Make the dots both smaller and lighter as they approach the clock.
-      const row = Math.max(0, y);
-      const skyFade = y < 0 ? 1 - fade(-y / extraSky) : 1;
-      const dotSize = 0.5 + 0.5 * skyFade;
-      const opacity = skyFade * skyFade;
+      const row = y + extraSky;
       const up = row < 2 ? 0 : jump,
-        down = row >= H - 2 ? 0 : jump;
+        down = y >= H - 2 ? 0 : jump;
       let k = row * W;
       for (let x = 0; x < W; x++, k++) {
         const L = gray[k],
           around =
             gray[k - up] + gray[k + down] + gray[x < 2 ? k : k - 2] + gray[x >= W - 2 ? k : k + 2];
         const ink = (312.75 - 2.043 * L + 0.1895 * around) | 0;
-        const shade = ink < 1 ? 0 : Math.trunc(Math.min(255, ink * dotSize));
+        const shade = Math.max(0, Math.min(255, ink));
         if (v.printed && density[k] === shade) continue;
         density[k] = shade;
         const pos = ((y + extraSky) * w + x) * 2;
@@ -1263,7 +1282,7 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
               2) >>
             2;
           if (shade < 18) cov = ((cov * shade) / 18) | 0;
-          buf[dst] = colors[y < 0 ? Math.round(cov * opacity) : cov];
+          buf[dst] = colors[cov];
         }
       }
     }
@@ -1363,6 +1382,7 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
     if (cw * 2 !== v.w || ch * 2 !== v.h || canvas.height !== 2 * (ch + extraSky)) {
       stage.width = cw;
       stage.height = ch;
+      v.back = null;
       canvas.width = v.w = 2 * cw;
       v.h = 2 * ch;
       canvas.height = v.h + 2 * extraSky;

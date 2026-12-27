@@ -4,7 +4,7 @@
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   // A deferred script can run before the stylesheet has supplied its colors.
   const paper = document.querySelector('meta[name="theme-color"]')?.content || "#fffdf9";
-  const renderer = "coast.js?v=3";
+  const renderer = "coast.js?v=4";
   let inView = false;
   let update;
 
