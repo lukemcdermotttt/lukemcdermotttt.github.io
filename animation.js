@@ -4,9 +4,39 @@
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   // A deferred script can run before the stylesheet has supplied its colors.
   const paper = document.querySelector('meta[name="theme-color"]')?.content || "#fffdf9";
-  const renderer = "coast.js?v=2";
+  const renderer = "coast.js?v=3";
   let inView = false;
   let update;
+
+  // In iPhone Safari the status bar can sit outside the page, even with
+  // viewport-fit=cover. Only scrolled content can show through that strip.
+  function positionSky() {
+    const safari = navigator.userAgent.match(/iPhone.*Version\/(\d+).*Safari\//);
+    if (
+      !safari ||
+      Number(safari[1]) < 26 ||
+      !matchMedia("(display-mode: browser) and (orientation: portrait)").matches ||
+      location.hash ||
+      window.scrollY !== 0 ||
+      coast.offsetTop !== 0 ||
+      document.body.offsetHeight < window.innerHeight
+    ) {
+      return;
+    }
+
+    // Give the status bar enough sky without moving the original horizon.
+    const inset = 64;
+    document.body.style.setProperty("--top-inset", inset + "px");
+    const align = () => {
+      if (window.scrollY === 0) window.scrollTo(0, inset);
+    };
+    // Allow Safari to restore the reading position first on reload or Back.
+    if (performance.getEntriesByType("navigation")[0]?.type === "navigate") {
+      align();
+    } else {
+      window.addEventListener("pageshow", () => requestAnimationFrame(align), { once: true });
+    }
+  }
 
   function showScene(ready) {
     coast.classList.toggle("ready", ready);
@@ -66,6 +96,9 @@
     }
   }
 
+  const stylesheet = document.querySelector('link[rel="stylesheet"]');
+  if (stylesheet.sheet) positionSky();
+  else stylesheet.addEventListener("load", positionSky, { once: true });
   new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
     refresh();

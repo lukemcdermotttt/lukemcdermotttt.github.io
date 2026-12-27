@@ -1234,10 +1234,11 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
       gray[k] = (54 * px[p] + 183 * px[p + 1] + 19 * px[p + 2]) >> 8;
     const jump = 2 * W;
     for (let y = y0; y < y1; y++) {
-      // Continue the sky's top row into the phone inset. Let the dot density
-      // fall off toward the status bar without stretching the actual scene.
+      // Make the dots both smaller and lighter as they approach the clock.
       const row = Math.max(0, y);
-      const skyFade = y < 0 ? 1 - 0.8 * fade(-y / extraSky) : 1;
+      const skyFade = y < 0 ? 1 - fade(-y / extraSky) : 1;
+      const dotSize = 0.5 + 0.5 * skyFade;
+      const opacity = skyFade * skyFade;
       const up = row < 2 ? 0 : jump,
         down = row >= H - 2 ? 0 : jump;
       let k = row * W;
@@ -1246,7 +1247,7 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
           around =
             gray[k - up] + gray[k + down] + gray[x < 2 ? k : k - 2] + gray[x >= W - 2 ? k : k + 2];
         const ink = (312.75 - 2.043 * L + 0.1895 * around) | 0;
-        const shade = ink < 1 ? 0 : Math.trunc(Math.min(255, ink * skyFade));
+        const shade = ink < 1 ? 0 : Math.trunc(Math.min(255, ink * dotSize));
         if (v.printed && density[k] === shade) continue;
         density[k] = shade;
         const pos = ((y + extraSky) * w + x) * 2;
@@ -1262,7 +1263,7 @@ function createCoast(canvas, skyLayer, surfaceColor, showScene) {
               2) >>
             2;
           if (shade < 18) cov = ((cov * shade) / 18) | 0;
-          buf[dst] = colors[cov];
+          buf[dst] = colors[y < 0 ? Math.round(cov * opacity) : cov];
         }
       }
     }
